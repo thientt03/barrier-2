@@ -1,9 +1,10 @@
 # 📘 SPEC: Hệ thống Quản lý Bãi đỗ xe — Phiên bản 2.0 (Cập nhật cuối)
 
-**Phiên bản:** 2.0 — Bản đặc tả kỹ thuật hoàn chỉnh
-**Ngày cập nhật:** 25/11/2026
+**Phiên bản:** 2.1 — Bản đặc tả kỹ thuật hoàn chỉnh
+**Ngày cập nhật:** 16/12/2026
 **Trạng thái:** ✅ Sẵn sàng triển khai
 **Thay đổi so với v1.0:** Bỏ máy in, bỏ QR, bỏ mobile app, bỏ báo cáo online, VIP = vé tháng, bỏ đa ngôn ngữ
+**Thay đổi v2.1:** Chuyển sang **bán đứt** — bỏ license server, phone-home, auto-update qua mạng; thêm **key kích hoạt offline** gắn với máy
 
 ---
 
@@ -18,7 +19,7 @@
 7. [Luồng nghiệp vụ](#7-luồng-nghiệp-vụ)
 8. [Thiết kế UI](#8-thiết-kế-ui)
 9. [Cấu trúc mã nguồn](#9-cấu-trúc-mã-nguồn)
-10. [License management](#10-license-management)
+10. [Mô hình bán đứt & bàn giao](#10-mô-hình-bán-đứt--bàn-giao)
 11. [Xử lý sự cố & offline](#11-xử-lý-sự-cố--offline)
 12. [Bảo mật & phân quyền](#12-bảo-mật--phân-quyền)
 13. [Lộ trình phát triển](#13-lộ-trình-phát-triển)
@@ -39,7 +40,7 @@ Xây dựng phần mềm quản lý bãi đỗ xe **on-premise** cho các tòa n
 - **Barrier hoàn toàn độc lập** — bảo vệ bấm nút vật lý để mở
 - **Thẻ RFID** là "chìa khóa" liên kết xe vào-ra, thay thế vé giấy hoàn toàn
 - **Desktop app** phân phối dưới dạng file `.exe`
-- **Mô hình kinh doanh:** bán license theo tòa nhà, quản lý tập trung qua license server
+- **Mô hình kinh doanh:** **bán đứt** theo tòa nhà — trả 1 lần, dùng vĩnh viễn, không thuê bao, không server trung tâm
 
 ### 1.2 Triết lý thiết kế
 
@@ -58,7 +59,7 @@ Xây dựng phần mềm quản lý bãi đỗ xe **on-premise** cho các tòa n
 | **Decoupled systems** | Phần mềm và barrier độc lập hoàn toàn, không có dây tín hiệu |
 | **Human-in-the-loop** | Bảo vệ là cầu nối duy nhất giữa phần mềm và barrier |
 | **Fail-safe** | Khi mọi thứ hỏng, vẫn có fallback thủ công (nút bấm, sổ giấy) |
-| **Offline-tolerant** | Mất mạng vẫn chạy bình thường, sync license khi có mạng lại |
+| **Offline-tolerant** | Không cần Internet — mất mạng vẫn chạy bình thường |
 | **Card-as-ticket** | Thẻ RFID chính là vé — không có vé giấy, không có QR |
 
 ---
@@ -74,7 +75,7 @@ Xây dựng phần mềm quản lý bãi đỗ xe **on-premise** cho các tòa n
 | M3 | Chống gian lận | 100% thao tác mở barrier có audit log |
 | M4 | Chi phí thấp | Tổng phần cứng < 30 triệu/làn |
 | M5 | Dễ deploy | Cài đặt < 15 phút/làn |
-| M6 | Hỗ trợ multi-tenant | 1 vendor quản lý N tòa nhà qua license server |
+| M6 | Khách tự chủ hoàn toàn | App chạy vĩnh viễn, không phụ thuộc server hay vendor |
 
 ### 2.2 Phạm vi v1.0
 
@@ -85,7 +86,7 @@ Xây dựng phần mềm quản lý bãi đỗ xe **on-premise** cho các tòa n
 - ✅ Tính phí theo bảng giá cấu hình
 - ✅ Hiển thị thông tin lên màn hình bảo vệ (thay thế vé giấy)
 - ✅ Báo cáo doanh thu, lưu lượng (xem tại bốt)
-- ✅ License management qua license server
+- ✅ Bàn giao trọn gói: bộ cài, tài liệu, hướng dẫn backup/khôi phục
 - ✅ Xử lý sự cố (mất thẻ, mất mạng, mất điện)
 - ✅ Giao diện tiếng Việt
 - ✅ Desktop app cho cả bảo vệ và manager
@@ -108,7 +109,7 @@ Xây dựng phần mềm quản lý bãi đỗ xe **on-premise** cho các tòa n
 |---|---|---|
 | **Bảo vệ** (staff) | 1-4 | Màn hình bốt, xử lý entry/exit |
 | **Quản lý** (manager) | 1 | Xem báo cáo, quản lý thẻ, bảng giá — dùng chung desktop app |
-| **Vendor admin** | 1 (tổng) | License server (web app riêng ở cloud) |
+| **Vendor (kỹ thuật)** | — | Lắp đặt, bàn giao, bảo hành tại chỗ hoặc remote khi khách gọi |
 
 ### 2.4 Phân loại thẻ (chốt)
 
@@ -161,18 +162,6 @@ Xây dựng phần mềm quản lý bãi đỗ xe **on-premise** cho các tòa n
 ║   │  ❌ Không kết nối với máy tính             │             ║
 ║   └────────────────────────────────────────────┘             ║
 ╚═══════════════════════════════════════════════════════════════╝
-
-        ╔══════════════════════════════════════════╗
-        ║  LICENSE SERVER (cloud, do vendor chạy)  ║
-        ║  - Xác thực license key                  ║
-        ║  - Khóa/mở tài khoản                     ║
-        ║  - Phân phối update                      ║
-        ╚══════════════════════════════════════════╝
-                 ▲ phone-home mỗi 24h
-                 │
-        ┌────────┴─────────┐
-        │ Mini PC (app)    │
-        └──────────────────┘
 ```
 
 ### 3.2 Các thành phần
@@ -184,7 +173,6 @@ Xây dựng phần mềm quản lý bãi đỗ xe **on-premise** cho các tòa n
 | **Vue frontend** | UI cho bảo vệ và manager | Vue 3 + Vite |
 | **SQLite** | Lưu dữ liệu local | `rusqlite` |
 | **File storage** | Lưu ảnh vào/ra | Filesystem local |
-| **License server** | Quản lý license đa khách hàng | FastAPI + PostgreSQL (cloud) |
 | **Camera Dahua** | Chụp ảnh xe | RTSP + HTTP snapshot |
 | **Đầu đọc RFID** | Đọc mã thẻ | USB HID |
 | **Barrier BS-306** | Chắn xe | Điều khiển bằng nút bấm vật lý |
@@ -252,13 +240,13 @@ Xây dựng phần mềm quản lý bãi đỗ xe **on-premise** cho các tòa n
 
 | Layer | Công nghệ | Lý do chọn |
 |---|---|---|
-| **Framework** | **Tauri 2.x** | Binary nhỏ (~10MB), auto-updater built-in, dùng Vue cho UI |
+| **Framework** | **Tauri 2.x** | Binary nhỏ (~10MB), dùng Vue cho UI |
 | **Backend** | **Rust** (stable) | Hiệu năng, an toàn bộ nhớ, single binary |
 | **Frontend** | **Vue 3** + Vite | Đã có kinh nghiệm, ecosystem mạnh |
 | **UI Library** | **Element Plus** hoặc **Naive UI** | Component có sẵn (table, form, modal) |
 | **State** | **Pinia** | Chuẩn của Vue 3 |
 | **Router** | **Vue Router** | Điều hướng giữa các màn hình |
-| **HTTP client** | **reqwest** (Rust) | Gọi license server |
+| **HTTP client** | **reqwest** (Rust) | Lấy ảnh HTTP snapshot từ camera |
 
 ### 5.2 Rust dependencies
 
@@ -279,23 +267,12 @@ thiserror = "1"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 bcrypt = "0.15"            # Hash password
-sha2 = "0.10"              # Hardware fingerprint
-hex = "0.4"
+ed25519-dalek = "2"        # Xác thực key kích hoạt (chỉ public key trong app)
+sha2 = "0.10"              # Tạo mã máy
+data-encoding = "2"        # Base32 cho mã máy / key
 ```
 
-### 5.3 License server (cloud)
-
-| Layer | Công nghệ |
-|---|---|
-| **Backend** | **FastAPI** (Python 3.11+) |
-| **Database** | **PostgreSQL 15** |
-| **Auth** | JWT |
-| **Frontend** | Vue 3 (admin panel đơn giản) |
-| **Hosting** | VPS 2GB RAM (~200k/tháng) hoặc Fly.io/Railway |
-
-> **Lý do Python cho license server:** Đơn giản, phát triển nhanh, không cần hiệu năng cao (chỉ vài request/ngày/khách).
-
-### 5.4 Công cụ phát triển
+### 5.3 Công cụ phát triển
 
 | Tool | Vai trò |
 |---|---|
@@ -303,7 +280,6 @@ hex = "0.4"
 | **`cargo-watch`** | Auto-reload khi code Rust |
 | **`pnpm`** | Package manager cho Vue |
 | **DB Browser for SQLite** | Xem DB khi debug |
-| **Postman/Insomnia** | Test license server API |
 | **`tauri-cli`** | Build, dev, release |
 
 ---
@@ -406,20 +382,6 @@ CREATE INDEX idx_audit_created ON audit_logs(created_at DESC);
 CREATE INDEX idx_audit_action ON audit_logs(action);
 
 -- ═══════════════════════════════════════════════════════════════
--- BẢNG: sync_queue (hàng đợi đồng bộ license server)
--- ═══════════════════════════════════════════════════════════════
-CREATE TABLE sync_queue (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    event_type      TEXT NOT NULL,              -- 'license_check', 'crash_report'
-    payload         TEXT NOT NULL,              -- JSON
-    status          TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'synced', 'failed')),
-    retry_count     INTEGER DEFAULT 0,
-    last_error      TEXT,
-    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    synced_at       TIMESTAMP
-);
-
--- ═══════════════════════════════════════════════════════════════
 -- BẢNG: app_config (cấu hình)
 -- ═══════════════════════════════════════════════════════════════
 CREATE TABLE app_config (
@@ -427,94 +389,12 @@ CREATE TABLE app_config (
     value           TEXT NOT NULL,
     updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
--- Keys: license_key, hardware_id, tenant_name, last_phone_home,
---       grace_period_until, camera_entry_url, camera_exit_url,
+-- Keys: activation_key (chứa luôn tên tòa nhà), camera_entry_url, camera_exit_url,
 --       card_reader_entry_port, card_reader_exit_port,
 --       monthly_overnight_fee (optional)
 ```
 
-### 6.2 Schema PostgreSQL (license server)
-
-```sql
--- ═══════════════════════════════════════════════════════════════
--- BẢNG: customers (khách hàng = tòa nhà)
--- ═══════════════════════════════════════════════════════════════
-CREATE TABLE customers (
-    id              UUID PRIMARY KEY,
-    name            VARCHAR(200) NOT NULL,
-    contact_name    VARCHAR(100),
-    contact_email   VARCHAR(200),
-    contact_phone   VARCHAR(20),
-    address         TEXT,
-    is_active       BOOLEAN DEFAULT TRUE,
-    created_at      TIMESTAMPTZ DEFAULT NOW()
-);
-
--- ═══════════════════════════════════════════════════════════════
--- BẢNG: licenses
--- ═══════════════════════════════════════════════════════════════
-CREATE TABLE licenses (
-    id                  UUID PRIMARY KEY,
-    customer_id         UUID REFERENCES customers(id),
-    license_key         VARCHAR(50) UNIQUE NOT NULL,
-    hardware_id         VARCHAR(128),
-    max_lanes           INTEGER DEFAULT 2,
-    status              VARCHAR(20) DEFAULT 'active' CHECK(status IN ('active', 'suspended', 'revoked', 'expired')),
-    valid_from          TIMESTAMPTZ NOT NULL,
-    valid_to            TIMESTAMPTZ NOT NULL,
-    grace_period_days   INTEGER DEFAULT 30,
-    last_phone_home     TIMESTAMPTZ,
-    last_app_version    VARCHAR(20),
-    notes               TEXT,
-    created_at          TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX idx_licenses_key ON licenses(license_key);
-CREATE INDEX idx_licenses_customer ON licenses(customer_id);
-
--- ═══════════════════════════════════════════════════════════════
--- BẢNG: phone_home_logs
--- ═══════════════════════════════════════════════════════════════
-CREATE TABLE phone_home_logs (
-    id              BIGSERIAL PRIMARY KEY,
-    license_id      UUID REFERENCES licenses(id),
-    hardware_id     VARCHAR(128),
-    app_version     VARCHAR(20),
-    ip_address      INET,
-    valid           BOOLEAN,
-    response_code   INTEGER,
-    created_at      TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX idx_phone_home_license ON phone_home_logs(license_id, created_at DESC);
-
--- ═══════════════════════════════════════════════════════════════
--- BẢNG: admin_users (vendor admin)
--- ═══════════════════════════════════════════════════════════════
-CREATE TABLE admin_users (
-    id              UUID PRIMARY KEY,
-    username        VARCHAR(100) UNIQUE NOT NULL,
-    password_hash   VARCHAR(200) NOT NULL,
-    full_name       VARCHAR(200),
-    is_active       BOOLEAN DEFAULT TRUE,
-    created_at      TIMESTAMPTZ DEFAULT NOW()
-);
-
--- ═══════════════════════════════════════════════════════════════
--- BẢNG: releases (phân phối update)
--- ═══════════════════════════════════════════════════════════════
-CREATE TABLE releases (
-    id              UUID PRIMARY KEY,
-    version         VARCHAR(20) NOT NULL,
-    platform        VARCHAR(20) DEFAULT 'windows-x64',
-    download_url    TEXT NOT NULL,
-    changelog       TEXT,
-    is_mandatory    BOOLEAN DEFAULT FALSE,
-    released_at     TIMESTAMPTZ DEFAULT NOW()
-);
-```
-
-### 6.3 Cấu trúc thư mục lưu ảnh
+### 6.2 Cấu trúc thư mục lưu ảnh
 
 ```
 %APPDATA%/parking-app/
@@ -759,12 +639,13 @@ BƯỚC 9: Ghi audit:
 | S9 | Operator Management | Manager | Quản lý bảo vệ |
 | S10 | Audit Log | Manager | Xem log thao tác |
 | S11 | Settings | Manager | Cấu hình camera, đầu đọc |
+| S12 | Kích hoạt | Ai cũng thấy | Hiện mã máy, nhập key — chỉ xuất hiện khi chưa kích hoạt |
 
 ### 8.2 Mockup S2 — Entry Lane
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  BỐT VÀO — LÀN Ô TÔ      🟢 Camera   🟢 Đầu đọc   🟢 License│
+│  BỐT VÀO — LÀN Ô TÔ      🟢 Camera   🟢 Đầu đọc            │
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
 │  ┌─────────────────────────────────────┐  ┌──────────────┐ │
@@ -801,7 +682,7 @@ Nếu thẻ có notes chứa "VIP":
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  BỐT RA — LÀN Ô TÔ       🟢 Camera   🟢 Đầu đọc   🟢 License│
+│  BỐT RA — LÀN Ô TÔ       🟢 Camera   🟢 Đầu đọc            │
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
 │  ┌───────────────────┐  ┌───────────────────┐              │
@@ -912,16 +793,14 @@ parking-app/
 │       │   ├── auth_service.rs
 │       │   └── audit_service.rs
 │       │
-│       ├── license/                  # ═══ LICENSE ═══
-│       │   ├── mod.rs
-│       │   ├── phone_home.rs
-│       │   ├── hardware_fingerprint.rs
-│       │   └── grace_period.rs
+│       ├── activation.rs             # Mã máy + verify key Ed25519
 │       │
 │       └── utils/
 │           ├── mod.rs
 │           ├── image.rs              # Lưu ảnh, resize
 │           └── logger.rs
+│   └── examples/
+│       └── keygen.rs                 # Tool CLI của vendor — example nên KHÔNG đóng gói cho khách
 │
 ├── src/                              # ═══ VUE FRONTEND ═══
 │   ├── main.js
@@ -1169,121 +1048,76 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 ---
 
-## 10. License management
+## 10. Mô hình bán đứt & bàn giao
 
-### 10.1 Luồng cấp license
+### 10.1 Nguyên tắc
 
-```
-VENDOR                        LICENSE SERVER                CUSTOMER (app)
-  │                                  │                            │
-  │ 1. Tạo khách hàng mới            │                            │
-  ├─────────────────────────────────→│                            │
-  │                                  │                            │
-  │ 2. Tạo license key               │                            │
-  ├─────────────────────────────────→│                            │
-  │                                  │                            │
-  │ 3. Gửi file .exe + license key   │                            │
-  ├──────────────────────────────────┼───────────────────────────→│
-  │                                  │                            │
-  │                                  │ 4. App khởi động lần đầu   │
-  │                                  │←───────────────────────────┤
-  │                                  │    POST /api/activate       │
-  │                                  │                            │
-  │                                  │ 5. Server ghi hw_id        │
-  │                                  │    Trả về OK + expires_at   │
-  │                                  ├───────────────────────────→│
-  │                                  │                            │
-  │                                  │ 6. Mỗi 24h phone-home      │
-  │                                  │←───────────────────────────┤
-  │                                  │                            │
-  │                                  │ 7. Server check status      │
-  │                                  │    Trả về valid/expired     │
-  │                                  ├───────────────────────────→│
-```
+- Khách trả **1 lần**, sở hữu bản cài và **toàn bộ dữ liệu** vĩnh viễn
+- **Key kích hoạt offline** 1 lần/máy (xem 10.5) — **không** phone-home, **không** hết hạn, **không** khóa từ xa, **không** server của vendor
+- App không bao giờ cần Internet để chạy
 
-### 10.2 API endpoints (license server)
+### 10.2 Bàn giao cho khách
 
-| Method | Endpoint | Mô tả |
-|---|---|---|
-| `POST` | `/api/activate` | Đăng ký hardware_id cho license lần đầu |
-| `POST` | `/api/verify` | Phone-home định kỳ (24h) |
-| `POST` | `/api/change-hardware` | Đổi máy (cần admin duyệt) |
-| `GET` | `/api/releases/latest` | Check update mới |
-| `POST` | `/api/crash-report` | Báo cáo lỗi (opt-in) |
-
-### 10.3 Payload mẫu
-
-**Activate request:**
-```json
-POST /api/activate
-{
-  "license_key": "XXXX-YYYY-ZZZZ-WWWW",
-  "hardware_id": "sha256:a1b2c3d4e5f6...",
-  "app_version": "1.0.0",
-  "os": "Windows 11"
-}
-```
-
-**Response:**
-```json
-{
-  "valid": true,
-  "customer_name": "Chung cư ABC",
-  "expires_at": "2027-11-25T00:00:00Z",
-  "grace_period_days": 30,
-  "max_lanes": 2,
-  "features": ["basic", "reports"]
-}
-```
-
-**Response khi bị khóa:**
-```json
-{
-  "valid": false,
-  "reason": "suspended",
-  "message": "License đã bị tạm khóa do chưa thanh toán",
-  "grace_period_until": "2026-12-25T00:00:00Z"
-}
-```
-
-### 10.4 Grace period — Bảng trạng thái
-
-| Trạng thái | Hành vi app |
+| Hạng mục | Nội dung |
 |---|---|
-| License hợp lệ, check-in < 24h | Chạy bình thường |
-| License hợp lệ, check-in < 7 ngày | Chạy bình thường (offline OK) |
-| License hợp lệ, check-in 7-30 ngày | Chạy + banner vàng "Sắp mất kết nối" |
-| License hợp lệ, check-in 30-60 ngày | Chạy + banner đỏ "Sắp bị khóa" |
-| License hợp lệ, check-in > 60 ngày | **Khóa app**, chỉ cho export dữ liệu |
-| License bị suspend (server) | Chạy trong grace_period_until |
-| License hết hạn | Khóa ngay, hiển thị thông báo gia hạn |
+| Bộ cài | File `.exe` / `.msi` (lưu trên USB + gửi khách) |
+| Tài liệu | Hướng dẫn bảo vệ, hướng dẫn manager, quy trình sự cố |
+| Tài khoản | Manager đầu tiên do khách tự đặt mật khẩu |
+| Backup | Hướng dẫn backup ra USB + khôi phục sang máy mới |
+| Hợp đồng | Ghi rõ: 1 bộ cài / 1 tòa nhà, thời hạn bảo hành, phạm vi hỗ trợ |
 
-### 10.5 Hardware fingerprint
+### 10.3 Bảo hành & cập nhật
 
-```rust
-// src-tauri/src/license/hardware_fingerprint.rs
-pub fn get_hardware_id() -> String {
-    let mut hasher = Sha256::new();
-    
-    // MAC address của card mạng chính
-    if let Ok(mac) = mac_address::get_mac_address() {
-        hasher.update(mac.to_string().as_bytes());
-    }
-    
-    // Serial ổ cứng
-    #[cfg(target_os = "windows")]
-    if let Ok(serial) = get_disk_serial() {
-        hasher.update(serial.as_bytes());
-    }
-    
-    // CPU ID
-    if let Ok(cpu_id) = get_cpu_id() {
-        hasher.update(cpu_id.as_bytes());
-    }
-    
-    format!("sha256:{}", hex::encode(hasher.finalize()))
-}
+- **Bảo hành** phần mềm theo hợp đồng (ví dụ 12 tháng): sửa lỗi miễn phí
+- **Cập nhật** bằng file cài mới (USB hoặc gửi file) — cài đè, dữ liệu giữ nguyên, DB tự migrate
+- **Sau bảo hành:** hỗ trợ tính phí theo lần, hoặc gói bảo trì năm (tùy chọn, không bắt buộc — app vẫn chạy bình thường nếu khách không mua)
+
+### 10.4 Đổi máy
+
+1. Cài app trên máy mới → khôi phục file backup `parking.db` + thư mục `photos/`
+2. App báo chưa kích hoạt (mã máy đã đổi) → khách gửi mã máy mới cho vendor
+3. Vendor cấp key mới **miễn phí** (kể cả sau bảo hành) — dữ liệu không mất trong lúc chờ
+
+> Cài lại Windows cũng làm đổi mã máy → xử lý y như đổi máy.
+
+### 10.5 Key kích hoạt offline
+
+**Mục đích:** chặn copy bộ cài sang bãi khác, mà vẫn không cần Internet hay server.
+
+**Cơ chế (chữ ký số Ed25519):**
+
+| Thành phần | Nằm ở đâu |
+|---|---|
+| **Private key** | Chỉ máy của vendor (tool `keygen`). Backup 2 nơi offline — mất là không cấp key được nữa |
+| **Public key** | Nhúng cứng trong app, giống nhau mọi bản build |
+| **Mã máy** | `SHA-256(MachineGuid)` → Base32, 16 ký tự dạng `ABCD-EFGH-JKLM-NPQR`. Windows: registry `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`; Linux: `/etc/machine-id` |
+| **Key kích hoạt** | Base32(chữ ký Ed25519 của `v1|<mã máy>|<tên tòa nhà>` ‖ tên tòa nhà), chia nhóm 5 ký tự. Khách chỉ dán key, tên tòa nhà lấy ra từ key |
+
+**Luồng kích hoạt (lúc lắp đặt, không cần mạng):**
+
 ```
+App (máy khách)                         Vendor (tool keygen)
+  │ 1. Hiện mã máy ABCD-EFGH-JKLM-NPQR    │
+  ├──── gửi mã máy + tên tòa nhà (Zalo) ─→│
+  │                                        │ 2. cargo run --example keygen -- issue ABCD-... "Chung cư ABC"
+  │←──────────── gửi key ──────────────────┤
+  │ 3. Dán key                             │
+  │ 4. Verify bằng public key → OK         │
+  │    Lưu activation_key, building_name   │
+```
+
+**Hành vi app:**
+
+| Trạng thái | Hành vi |
+|---|---|
+| Chưa có key / key sai / mã máy không khớp | Chỉ hiện màn hình kích hoạt (S12). Dữ liệu cũ giữ nguyên, không xóa |
+| Key hợp lệ | Chạy đầy đủ, **vĩnh viễn**. Verify lại mỗi lần khởi động (offline, < 1ms) |
+
+- **Tên tòa nhà bị khóa theo key** — hiện trên header mọi màn hình và trên báo cáo/export. Muốn đổi tên phải xin key mới → bản copy trái phép sẽ mang tên tòa nhà gốc.
+- Cập nhật app (cài đè) → key giữ nguyên, không cần kích hoạt lại.
+- Vendor lưu sổ cấp key (mã máy, tên tòa nhà, ngày cấp) để đối chiếu khi khách xin key mới.
+
+> **Giới hạn chấp nhận:** người rành kỹ thuật có thể sửa file `.exe` để bỏ kiểm tra key. Key chỉ chặn copy thông thường — không chống crack. Đủ cho mô hình bán đứt.
 
 ---
 
@@ -1303,16 +1137,7 @@ pub fn get_hardware_id() -> String {
 
 ### 11.2 Chế độ offline
 
-**Khi app khởi động mà không có mạng:**
-
-1. App check `last_phone_home` trong DB
-2. Nếu < 60 ngày → chạy bình thường + banner vàng
-3. Nếu 30-60 ngày → chạy + banner đỏ
-4. Nếu > 60 ngày → khóa, chỉ cho export
-
-**Khi có mạng lại:**
-- Auto phone-home trong vòng 60 giây
-- Xóa banner
+App **luôn** chạy offline — key kích hoạt được verify tại máy, không bao giờ gọi về server. Internet chỉ cần khi vendor hỗ trợ remote (TeamViewer/UltraViewer).
 
 ### 11.3 Backup tự động
 
@@ -1418,16 +1243,13 @@ Mọi hành động sau **phải** ghi audit:
 - [ ] Audit log đầy đủ + màn hình xem
 - [ ] Backup tự động
 
-#### **Milestone 4: License + Distribution** (2-3 tuần)
+#### **Milestone 4: Đóng gói & bàn giao** (1 tuần)
 
 **Deliverables:**
-- [ ] License server (FastAPI + PostgreSQL)
-- [ ] Admin panel cho vendor
-- [ ] Phone-home trong app (24h)
-- [ ] Grace period logic
-- [ ] Hardware fingerprint
-- [ ] Auto-updater (Tauri built-in)
 - [ ] Build installer .exe + .msi
+- [ ] Key kích hoạt offline: mã máy, màn hình kích hoạt, tool `keygen` cho vendor
+- [ ] Cài đè bản mới giữ nguyên dữ liệu (DB migration tự động)
+- [ ] Backup ra USB + khôi phục sang máy mới (test thật)
 
 #### **Milestone 5: Ổn định & bàn giao** (2 tuần)
 
@@ -1446,11 +1268,11 @@ Mọi hành động sau **phải** ghi audit:
 | M1: PoC | 2 tuần | 2 tuần |
 | M2: MVP | 3-4 tuần | 5-6 tuần |
 | M3: Hoàn thiện | 3-4 tuần | 8-10 tuần |
-| M4: License | 2-3 tuần | 10-13 tuần |
-| M5: Ổn định | 2 tuần | 12-15 tuần |
-| **Tổng** | | **~3 – 3.5 tháng** |
+| M4: Đóng gói | 1 tuần | 9-11 tuần |
+| M5: Ổn định | 2 tuần | 11-13 tuần |
+| **Tổng** | | **~2.5 – 3 tháng** |
 
-> **So với v1.0 (5 tháng):** Tiết kiệm ~1.5 tháng nhờ bỏ máy in, QR, mobile app, báo cáo online, i18n.
+> **So với v1.0 (5 tháng):** Tiết kiệm ~2 tháng nhờ bỏ máy in, QR, mobile app, báo cáo online, i18n, license server.
 
 ---
 
@@ -1481,12 +1303,11 @@ pnpm tauri build
 
 1. Chạy file `.exe` installer
 2. Next → Next → Install (mặc định ổ C)
-3. Mở app lần đầu → nhập **license key** (vendor cung cấp)
-4. Cấu hình ban đầu:
+3. Mở app lần đầu → **kích hoạt**: gửi mã máy cho vendor, dán key (vendor tự làm khi lắp đặt)
+4. Tạo tài khoản manager đầu tiên
+5. Cấu hình ban đầu:
    - IP camera entry + exit
    - Port đầu đọc thẻ (tự detect)
-   - Tên tòa nhà
-5. Tạo tài khoản manager đầu tiên
 6. Tạo tài khoản bảo vệ
 7. Cấu hình bảng giá
 8. Nhập thẻ vé tháng (nếu có sẵn khách)
@@ -1495,35 +1316,17 @@ pnpm tauri build
 - [ ] Camera hiện ảnh OK
 - [ ] Quẹt thẻ hiện mã OK
 - [ ] Tạo thử 1 session OK
-- [ ] Phone-home license OK
+- [ ] Backup thử ra USB OK
 
-### 14.3 Monitoring cho vendor
+### 14.3 Hỗ trợ sau bán
 
-**License server dashboard hiển thị:**
-
-| Chỉ số | Ý nghĩa |
+| Kênh | Khi nào |
 |---|---|
-| Danh sách customers | Ai đang dùng |
-| License status | Active, expired, suspended |
-| Last phone-home | Ai không check-in > 7 ngày |
-| App version | Ai chưa update |
-| Crash reports | Lỗi phổ biến (opt-in) |
+| Điện thoại / Zalo | Bảo vệ, manager hỏi thao tác |
+| Remote (UltraViewer/TeamViewer) | Lỗi phần mềm, cấu hình camera/đầu đọc |
+| Đến tận nơi | Hỏng phần cứng, đổi máy |
 
-**Alert tự động:**
-- License sắp hết hạn (< 30 ngày) → email trước 30/7/1 ngày
-- Khách không phone-home > 14 ngày → email hỏi thăm
-- Crash rate > 5% → email cảnh báo
-
-### 14.4 Chi phí vận hành (vendor)
-
-| Hạng mục | Chi phí/tháng |
-|---|---|
-| VPS license server (2GB RAM) | 200.000đ |
-| Domain + SSL | 50.000đ |
-| Backup cloud | 50.000đ |
-| **Tổng** | **~300.000đ/tháng** |
-
-Cho dù có 1 khách hay 50 khách → chi phí gần như nhau.
+Vendor **không** có chi phí vận hành định kỳ (không server, không domain).
 
 ---
 
@@ -1537,7 +1340,9 @@ Cho dù có 1 khách hay 50 khách → chi phí gần như nhau.
 | Camera Dahua RTSP chậm/giật | Thấp | Trung bình | Test trước khi mua. Có fallback chụp bằng đt |
 | Tauri build lỗi trên Windows | Trung bình | Trung bình | Test build sớm M1. Có CI/CD |
 | SQLite corrupt khi mất điện | Thấp | Cao | Bật WAL mode + UPS + backup daily |
-| License bị bypass | Trung bình | Thấp | Code obfuscation + phone-home bắt buộc |
+| Bị sao chép cài sang bãi khác | Trung bình | Thấp | Key kích hoạt gắn mã máy + tên tòa nhà; hợp đồng ghi 1 bộ cài/1 tòa nhà |
+| Bị crack bỏ kiểm tra key | Thấp | Thấp | Chấp nhận — không đáng đầu tư chống crack |
+| Vendor mất private key | Thấp | Cao | Backup private key 2 nơi offline (USB két + giấy in) |
 | Rust học khó, chậm | Cao | Cao | Nếu chưa biết Rust → dùng Python/Node |
 
 ### 15.2 Rủi ro vận hành
@@ -1554,7 +1359,9 @@ Cho dù có 1 khách hay 50 khách → chi phí gần như nhau.
 
 | Rủi ro | Khả năng | Giảm thiểu |
 |---|---|---|
-| Khách không trả tiền license | Trung bình | License key + grace period + suspend |
+| Khách không trả đủ tiền | Trung bình | Thu theo đợt: cọc khi ký, phần còn lại khi nghiệm thu, trước khi bàn giao bộ cài |
+| Khách lo vendor biến mất, không xin được key khi đổi máy | Trung bình | Hợp đồng cam kết cấp key đổi máy miễn phí; có thể giao kèm tool keygen vào hồ sơ ký gửi |
+| Khách đòi hỗ trợ miễn phí mãi | Cao | Hợp đồng ghi rõ thời hạn bảo hành; sau đó tính phí theo lần / gói năm |
 | Khách đòi custom nhiều | Cao | Scope rõ ràng. Custom = báo giá riêng |
 | Support chiếm quá nhiều thời gian | Trung bình | FAQ + video + chat support có giới hạn |
 | Cạnh tranh từ giải pháp cloud lớn | Cao | Định vị "on-premise, dữ liệu tại chỗ, chi phí thấp" |
@@ -1568,7 +1375,7 @@ Cho dù có 1 khách hay 50 khách → chi phí gần như nhau.
 **Quyết định:**
 - [x] Dùng **Tauri (Rust + Vue)** — đã chốt
 - [ ] Bạn đã biết Rust chưa? (Nếu chưa → có 2-3 tháng học trước)
-- [x] License model: desktop + phone-home — đã chốt
+- [x] Mô hình kinh doanh: bán đứt, không license server — đã chốt
 
 **Phần cứng:**
 - [ ] Đã mua camera Dahua IPC-HFW2239S (3.6mm) chưa?
@@ -1596,8 +1403,10 @@ Cho dù có 1 khách hay 50 khách → chi phí gần như nhau.
 | 6 | Đa ngôn ngữ? | ❌ Không — chỉ tiếng Việt |
 | 7 | Loại thẻ | Chỉ 2: `monthly` + `guest` |
 | 8 | Vé tháng qua đêm | Miễn phí 24/7 |
-| 9 | Hạ tầng | Desktop app (Tauri) + license server |
+| 9 | Hạ tầng | Chỉ desktop app (Tauri), không server |
 | 10 | Kiến trúc barrier | Tách rời hoàn toàn, bảo vệ bấm nút |
+| 11 | Mô hình bán | Bán đứt — không thuê bao, cập nhật bằng file cài |
+| 12 | Bản quyền | Key kích hoạt offline Ed25519, gắn mã máy + tên tòa nhà, không hết hạn |
 
 ### 16.3 Tài liệu tham khảo
 
@@ -1623,7 +1432,8 @@ Cho dù có 1 khách hay 50 khách → chi phí gần như nhau.
 | Đa ngôn ngữ | Có | ❌ Bỏ | -3 ngày |
 | Loại thẻ | 3 (monthly/guest/vip) | 2 (monthly/guest) | Đơn giản hóa |
 | VIP | Logic riêng | = Vé tháng (qua notes) | Đơn giản hóa |
-| Timeline | ~5 tháng | **~3 – 3.5 tháng** | **-1.5 tháng** |
+| License server | Có | ❌ Bỏ (v2.1 — bán đứt) | -2 tuần, -300k/tháng |
+| Timeline | ~5 tháng | **~2.5 – 3 tháng** | **-2 tháng** |
 | Chi phí/làn | ~24-30 triệu | **~22-30 triệu** | **-2 triệu** |
 
 **Bước tiếp theo:**

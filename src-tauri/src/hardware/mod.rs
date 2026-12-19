@@ -1,10 +1,11 @@
+pub mod dahua;
 pub mod frame;
 pub mod serial_reader;
 
 use crate::error::{AppError, Result};
 use image::{codecs::jpeg::JpegEncoder, ExtendedColorType};
 
-/// Giao diện camera. Bản Dahua (RTSP/HTTP snapshot) sẽ cài đặt trait này ở bước sau.
+/// Giao diện camera: DahuaCamera (thật) hoặc MockCamera (khi làn chưa cấu hình IP camera).
 pub trait Camera: Send + Sync {
     /// Chụp một khung hình, trả về byte JPEG.
     fn capture_snapshot(&self, lane: &str) -> Result<Vec<u8>>;
@@ -15,6 +16,10 @@ pub struct MockCamera;
 
 impl Camera for MockCamera {
     fn capture_snapshot(&self, _lane: &str) -> Result<Vec<u8>> {
+        // Chạy thử OCR không cần camera: MOCK_CAMERA_IMG=/đường/dẫn/ảnh-biển-số.jpg
+        if let Some(bytes) = std::env::var_os("MOCK_CAMERA_IMG").and_then(|p| std::fs::read(p).ok()) {
+            return Ok(bytes);
+        }
         let (w, h) = (640u32, 360u32);
         let seed = (chrono::Local::now().timestamp_millis() & 0xFFFF) as u32;
         let mut raw = Vec::with_capacity((w * h * 3) as usize);

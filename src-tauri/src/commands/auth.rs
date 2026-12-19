@@ -19,6 +19,7 @@ pub fn needs_setup(state: State<'_, AppState>) -> Result<bool> {
 
 #[tauri::command]
 pub fn setup_first_manager(state: State<'_, AppState>, input: SetupInput) -> Result<Operator> {
+    state.require_activated()?;
     let op = auth::create_first_manager(
         &mut state.db(),
         &input.username,
@@ -31,6 +32,7 @@ pub fn setup_first_manager(state: State<'_, AppState>, input: SetupInput) -> Res
 
 #[tauri::command]
 pub fn login(state: State<'_, AppState>, username: String, password: String) -> Result<Operator> {
+    state.require_activated()?;
     let op = auth::verify_login(&state.db(), &username, &password)?;
     state.set_user(Some(op.clone()));
     Ok(op)

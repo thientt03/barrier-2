@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import MachineForm from '../components/MachineForm.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -12,6 +13,10 @@ const fullName = ref('')
 const error = ref('')
 const busy = ref(false)
 
+async function retry() {
+  await auth.init()
+}
+
 async function submit() {
   error.value = ''
   busy.value = true
@@ -21,7 +26,7 @@ async function submit() {
     } else {
       await auth.login(username.value, password.value)
     }
-    router.push({ name: 'entry' })
+    router.push({ name: 'booth' })
   } catch (e) {
     error.value = e.message
   } finally {
@@ -35,6 +40,10 @@ async function submit() {
     <h1>{{ auth.needsSetup ? 'Thiết lập lần đầu' : 'Đăng nhập' }}</h1>
     <p v-if="auth.needsSetup" class="hint">Tạo tài khoản quản lý đầu tiên cho hệ thống.</p>
 
+    <div v-if="auth.serverError" class="alert alert-error">
+      {{ auth.serverError }}
+      <button type="button" class="btn btn-secondary btn-sm" style="margin-top: 8px" @click="retry">Thử lại</button>
+    </div>
     <div v-if="error" class="alert alert-error">{{ error }}</div>
 
     <div v-if="auth.needsSetup" class="field">
@@ -60,4 +69,11 @@ async function submit() {
       {{ auth.needsSetup ? 'Tạo tài khoản' : 'Đăng nhập' }}
     </button>
   </form>
+
+  <!-- Máy con mới cài: tài khoản nằm ở máy chủ, nên kết nối máy chủ thay vì tạo tài khoản tại đây. -->
+  <details v-if="auth.needsSetup" class="panel login-box client-setup">
+    <summary>Đây là máy con trong hệ thống nhiều máy tính?</summary>
+    <p class="hint">Chọn làn máy này phụ trách và nhập IP máy chủ, rồi tắt và mở lại phần mềm để đăng nhập bằng tài khoản ở máy chủ.</p>
+    <MachineForm client-only />
+  </details>
 </template>

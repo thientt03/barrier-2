@@ -23,3 +23,18 @@ base64 = "0.22"
 bcrypt = "0.15"
 thiserror = "1"
 serialport = { version = "4", default-features = false }
+ed25519-dalek = "2"
+sha2 = "0.10"
+data-encoding = "2"
+ureq = { version = "2", default-features = false, features = ["json"] }  # chỉ HTTP trong LAN, không cần TLS
+tiny_http = "0.12"
+md-5 = "0.10"
+paddle-ocr-rs = "0.6"
+# paddle-ocr-rs khai báo ort ^2.0.0-rc.10 nhưng không chạy với rc mới hơn.
+ort = { version = "=2.0.0-rc.10", default-features = false }
+
+[dev-dependencies]
+# Chỉ tool keygen (examples/) dùng để tạo private key.
+getrandom = "0.2"
+# Test máy chủ LAN dùng app Tauri giả lập.
+tauri = { version = "2", features = ["test"] }

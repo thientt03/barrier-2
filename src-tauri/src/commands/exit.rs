@@ -17,14 +17,19 @@ pub struct ExitPreview {
     pub fee: i64,
     pub is_free: bool,
     pub entry_photo: Option<String>,
+    pub entry_driver_photo: Option<String>,
+    pub entry_plate: Option<String>,
     pub exit_photo: String,
+    pub exit_driver_photo: String,
+    /// Biển số đọc tự động từ ảnh lúc ra (OCR); None nếu không đọc được.
+    pub plate_text: Option<String>,
 }
 
 /// Bước 1: quẹt thẻ ra -> tìm phiên, chụp ảnh, tính phí. CHƯA ghi DB.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn prepare_exit(state: State<'_, AppState>, card_code: String, lane: String) -> Result<ExitPreview> {
     state.require_user()?;
-    check_lane(&lane, "exit_")?;
+    check_lane(&lane, "exit")?;
 
     let at = util::now();
     let (card, sess, duration, fee) = {
@@ -34,15 +39,13 @@ pub fn prepare_exit(state: State<'_, AppState>, card_code: String, lane: String)
         (card, sess, duration, fee)
     };
 
-    // Ảnh lúc vào có thể thiếu (đã bị xóa tay); không chặn việc cho xe ra.
-    let entry_photo = sess
-        .entry_photo_path
-        .as_ref()
-        .and_then(|rel| std::fs::read(state.data_dir.join(rel)).ok())
-        .map(|b| data_url(&b));
+    // Ảnh lúc vào có thể thiếu (đã bị xóa tay, hoặc phiên tạo trước khi có camera 2); không chặn việc cho xe ra.
+    let load = |rel: &Option<String>| {
+        rel.as_ref().and_then(|r| std::fs::read(state.data_dir.join(r)).ok()).map(|b| data_url(&b))
+    };
+    let (entry_photo, entry_driver_photo) = (load(&sess.entry_photo_path), load(&sess.entry_driver_photo_path));
 
-    let jpeg = state.camera.capture_snapshot(&lane)?;
-    let temp = state.write_temp("exit", &jpeg)?;
+    let (temps, [plate, driver]) = state.capture_pair(&lane)?;
 
     let preview = ExitPreview {
         lane: lane.clone(),
@@ -53,35 +56,41 @@ pub fn prepare_exit(state: State<'_, AppState>, card_code: String, lane: String)
         fee,
         is_free: fee == 0,
         entry_photo,
-        exit_photo: data_url(&jpeg),
+        entry_driver_photo,
+        entry_plate: sess.entry_plate.clone(),
+        exit_photo: data_url(&plate),
+        exit_driver_photo: data_url(&driver),
+        plate_text: crate::ocr::read_plate(&plate),
     };
-    state.set_pending(&lane, Pending::Exit { card, session: sess, temp, at, duration, fee });
+    state.set_pending(&lane, Pending::Exit { card, session: sess, temps, at, duration, fee });
     Ok(preview)
 }
 
-/// Bước 2: bảo vệ bấm "ĐÃ THU TIỀN" -> đóng phiên. Trả về phí đã thu.
+/// Bước 2: bảo vệ bấm "ĐÃ THU TIỀN" (kèm biển số ra nhập tay, có thể trống) -> đóng phiên. Trả về phí đã thu.
 #[tauri::command]
-pub fn confirm_exit(state: State<'_, AppState>, lane: String) -> Result<i64> {
+pub fn confirm_exit(state: State<'_, AppState>, lane: String, plate: Option<String>) -> Result<i64> {
     let op = state.require_user()?;
-    let (sess, temp, at, duration, fee) = match state.take_pending(&lane) {
-        Some(Pending::Exit { session, temp, at, duration, fee, .. }) => (session, temp, at, duration, fee),
+    let (sess, temps, at, duration, fee) = match state.take_pending(&lane) {
+        Some(Pending::Exit { session, temps, at, duration, fee, .. }) => (session, temps, at, duration, fee),
         Some(other) => {
-            let _ = std::fs::remove_file(other.temp());
+            other.cleanup();
             return Err(AppError::msg("Không có xe ra đang chờ xác nhận trên làn này"));
         }
         None => return Err(AppError::msg("Không có xe ra đang chờ xác nhận trên làn này")),
     };
 
-    let rel = util::photo_rel(at, "exit", &sess.id);
-    let abs = state.data_dir.join(&rel);
-    if let Some(dir) = abs.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::rename(&temp, &abs)?;
-
-    let res = session::complete_session(&mut state.db(), &sess.id, at, &rel, &op.id, duration, fee);
+    let rels = match state.keep_photos(&temps, at, "exit", &sess.id) {
+        Ok(r) => r,
+        Err(e) => {
+            for t in &temps {
+                let _ = std::fs::remove_file(t);
+            }
+            return Err(e);
+        }
+    };
+    let res = session::complete_session(&mut state.db(), &sess.id, at, &rels, plate.as_deref(), &op.id, duration, fee);
     if let Err(e) = res {
-        let _ = std::fs::remove_file(&abs);
+        state.remove_photos(&rels);
         return Err(e);
     }
     Ok(fee)
@@ -92,12 +101,13 @@ pub fn confirm_exit(state: State<'_, AppState>, lane: String) -> Result<i64> {
 pub fn refuse_exit(state: State<'_, AppState>, lane: String) -> Result<()> {
     let op = state.require_user()?;
     let (sess_id, card_id, fee) = match state.take_pending(&lane) {
-        Some(Pending::Exit { session, card, temp, fee, .. }) => {
-            let _ = std::fs::remove_file(&temp);
+        Some(p @ Pending::Exit { .. }) => {
+            p.cleanup();
+            let Pending::Exit { session, card, fee, .. } = p else { unreachable!() };
             (session.id, card.id, fee)
         }
         Some(other) => {
-            let _ = std::fs::remove_file(other.temp());
+            other.cleanup();
             return Err(AppError::msg("Không có xe ra đang chờ trên làn này"));
         }
         None => return Err(AppError::msg("Không có xe ra đang chờ trên làn này")),
